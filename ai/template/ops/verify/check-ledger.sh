@@ -114,7 +114,7 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   declare -A ADDED=(); d=""
   while IFS= read -r l; do
     case "$l" in 20[0-9][0-9]-*) d="${l:0:10}";; ai/tasks/*) ADDED["$l"]="$d";; esac
-  done < <(git -c core.quotepath=false log --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)
+  done < <(git -c core.quotepath=false log --no-renames --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)   # --no-renames：改过名的卡也取得到建立日期
   for f in ai/tasks/T-*.md; do
     [ -f "$f" ] || continue
     st=$(grep -m1 '^状态:' "$f" | sed 's/^状态:[[:space:]]*//;s/[[:space:]].*$//')
@@ -169,7 +169,9 @@ for pair in "T:ai/tasks" "B:ai/bugs"; do
     [ -n "$miss" ] && say "$rf 点到了不存在的 $(printf '%s' "$miss" | paste -sd' ' -)（没有对应的 $dir/<编号>-*.md）"
   done
   mx="$(printf '%s\n' "$have" | maxof "$pre")"
-  nx="$(grep -h '下一个可用' "$dir/index.md" 2>/dev/null | grep -oE "${pre}-[0-9]{4}" | head -1 | maxof "$pre")"
+  # 取「下一个可用」这几个字**后面**的那个号，不取这一行的第一个号（一个消费项目 2026-11-30：表头先写了个 `grep "T-0042"` 的例子，
+  # 判成「下一个可用是 T-0042」，假红）。
+  nx="$(grep -h '下一个可用' "$dir/index.md" 2>/dev/null | sed -n "s/.*下一个可用[^0-9]*\(${pre}-[0-9]\{4\}\).*/\1/p" | head -1 | maxof "$pre")"
   [ -n "$mx" ] && [ -n "$nx" ] && [ "$nx" -le "$mx" ] && say "$dir/index.md「下一个可用」是 ${pre}-$(printf '%04d' "$nx")，可已有 ${pre}-$(printf '%04d' "$mx")——取号没往前推，下一个人会撞号"
 done
 if [ -d ai/decisions ]; then
@@ -188,11 +190,14 @@ fi
 # ---- ③之六 已过的任务要写「审的是」哪个提交；挂起所等的那一单办完了要解挂 ----
 # 【为什么】监督席 2026-11-07 对照 OpenRig：存档提交（--unreviewed）之后、或审完开发席又动了文件，「过」对应哪一版说不清——审错版本代价高；
 # 而「阻塞于 T-####」的单，那一单早已过了也没人提醒，挂着的单会一直挂着。不追溯（§三之三）：只查 REVIEWSHA_SINCE 之后建的任务。
+# 起点按项目定：这条规矩 2026-11-08 进 FRAME，项目是后来才跟上的，就在 `ops/verify/paths.env` 写 `REVIEWSHA_SINCE=<跟上那天>`
+# （一个消费项目 2026-11-30：它 11-11 才写进这条规矩，按 11-08 查就把之前三天建的任务也追溯了）。
+[ -z "${REVIEWSHA_SINCE:-}" ] && [ -f ops/verify/paths.env ] && REVIEWSHA_SINCE="$(sed -n 's/^REVIEWSHA_SINCE=//p' ops/verify/paths.env | tail -1 | tr -d '\r')"
 SINCE_SHA="${REVIEWSHA_SINCE:-2026-11-08}"
 if git rev-parse --git-dir >/dev/null 2>&1 && [ -d ai/tasks ]; then
   declare -A ADD2=(); d=""
   while IFS= read -r l; do case "$l" in 20[0-9][0-9]-*) d="${l:0:10}";; ai/tasks/*) ADD2["$l"]="$d";; esac
-  done < <(git -c core.quotepath=false log --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)
+  done < <(git -c core.quotepath=false log --no-renames --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)   # --no-renames：改过名的卡也取得到建立日期
   stof() { grep -m1 '^状态:' "$1" 2>/dev/null | sed 's/^状态:[[:space:]]*//;s/[[:space:]].*$//'; }
   for f in ai/tasks/T-*.md; do
     [ -f "$f" ] || continue

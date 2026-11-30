@@ -120,7 +120,7 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   declare -A ADDED=(); d=""
   while IFS= read -r l; do
     case "$l" in 20[0-9][0-9]-*) d="${l:0:10}";; ai/tasks/*) ADDED["$l"]="$d";; esac
-  done < <(git -c core.quotepath=false log --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)
+  done < <(git -c core.quotepath=false log --no-renames --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)   # --no-renames: a renamed card still gets its creation date
   for f in ai/tasks/T-*.md; do
     [ -f "$f" ] || continue
     st=$(grep -m1 '^status:' "$f" | sed 's/^status:[[:space:]]*//;s/[[:space:]].*$//')
@@ -179,7 +179,9 @@ for pair in "T:ai/tasks" "B:ai/bugs"; do
     [ -n "$miss" ] && say "$rf names $(printf '%s' "$miss" | paste -sd' ' -), which do not exist (no $dir/<id>-*.md)"
   done
   mx="$(printf '%s\n' "$have" | maxof "$pre")"
-  nx="$(grep -hi 'next available' "$dir/index.md" 2>/dev/null | grep -oE "${pre}-[0-9]{4}" | head -1 | maxof "$pre")"
+  # Take the ID **after** the words "next available", not the first ID on that line (a consumer project, 2026-11-30: the header
+  # first showed a `grep "T-0042"` example and was judged "next available is T-0042", a false red).
+  nx="$(grep -hi 'next available' "$dir/index.md" 2>/dev/null | sed -n "s/.*next available[^0-9]*\(${pre}-[0-9]\{4\}\).*/\1/Ip" | head -1 | maxof "$pre")"
   [ -n "$mx" ] && [ -n "$nx" ] && [ "$nx" -le "$mx" ] && say "$dir/index.md says next available is ${pre}-$(printf '%04d' "$nx"), but ${pre}-$(printf '%04d' "$mx") exists -- numbering did not move forward, the next person will collide"
 done
 if [ -d ai/decisions ]; then
@@ -199,11 +201,15 @@ fi
 # [Why] Supervisor 2026-11-07, from OpenRig: after an archive commit (--unreviewed), or when the Developer changes files after review, nobody can tell which version
 # "passed" -- reviewing the wrong version is costly; and a task "blocked on T-####" stays blocked long after that task passed, because nothing reminds anyone.
 # Not retroactive (section 3c): only tasks created after REVIEWSHA_SINCE.
+# The start date is per project: this rule entered FRAME on 2026-11-08; a project that took it up later writes
+# `REVIEWSHA_SINCE=<that day>` in `ops/verify/paths.env` (a consumer project, 2026-11-30: it adopted the rule on 11-11, and
+# checking from 11-08 made it retroactive for the three days before).
+[ -z "${REVIEWSHA_SINCE:-}" ] && [ -f ops/verify/paths.env ] && REVIEWSHA_SINCE="$(sed -n 's/^REVIEWSHA_SINCE=//p' ops/verify/paths.env | tail -1 | tr -d '\r')"
 SINCE_SHA="${REVIEWSHA_SINCE:-2026-11-08}"
 if git rev-parse --git-dir >/dev/null 2>&1 && [ -d ai/tasks ]; then
   declare -A ADD2=(); d=""
   while IFS= read -r l; do case "$l" in 20[0-9][0-9]-*) d="${l:0:10}";; ai/tasks/*) ADD2["$l"]="$d";; esac
-  done < <(git -c core.quotepath=false log --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)
+  done < <(git -c core.quotepath=false log --no-renames --diff-filter=A --name-only --format=%cI -- ai/tasks/ 2>/dev/null)   # --no-renames: a renamed card still gets its creation date
   stof() { grep -m1 '^status:' "$1" 2>/dev/null | sed 's/^status:[[:space:]]*//;s/[[:space:]]*$//'; }
   for f in ai/tasks/T-*.md; do
     [ -f "$f" ] || continue
