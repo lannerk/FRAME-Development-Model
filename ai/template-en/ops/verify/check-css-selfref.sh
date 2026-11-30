@@ -34,8 +34,8 @@ for d in $DIRS; do
 done
 [ "$files" = 0 ] && { echo "CSS-SELFREF-SKIP (no style files under $DIRS)"; exit 0; }
 if [ "$n" -gt 0 ]; then
-  echo "CSS-SELFREF-FAIL ($n; scanned $files files)"
   echo "  Fix: put the real value back on the right-hand side. A self-referencing variable resolves to nothing and every use falls back silently -- no error, nothing in the logs."
+  echo "CSS-SELFREF-FAIL ($n; scanned $files files)"
   exit 1
 fi
 echo "CSS-SELFREF-OK (scanned $files style/page files; no self-referencing CSS variables)"

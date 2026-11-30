@@ -118,15 +118,15 @@ done < <( { git -c core.quotepath=false ls-files -- '*.sh'; \
             git -c core.quotepath=false ls-files --others --exclude-standard -- '*.sh'; } 2>/dev/null \
           | grep -vE '^(ai/template|ai/template-en)/' | LC_ALL=C sort -u )
 if [ "$nbq" -gt 0 ]; then
-  echo "CHECK-PATHS-FAIL（$nbq 处双引号 echo 里写了反引号）"
   echo "  文案里用「」或去掉引号；要执行命令用 \$( )。**bash -n 查不出这一类**，只有跑到才炸。"
+  echo "CHECK-PATHS-FAIL（$nbq 处双引号 echo 里写了反引号）"
   exit 1
 fi
 
 if [ "$n" -gt 0 ]; then
-  echo "CHECK-PATHS-FAIL（$n 个文件写死了路径或测试机 IP）"
   echo "  路径：dot-source ops/paths.ps1，用它定义的变量（项目根 / dist / tmp / outputs），别自己拼。"
   echo "  机器：读 ops/machines.json，用 id（vm-dev / nb-test）引用，别写 IP。"
+  echo "CHECK-PATHS-FAIL（$n 个文件写死了路径或测试机 IP）"
   exit 1
 fi
 echo "CHECK-PATHS-OK（扫了 $nf 份文件：没有写死的仓库内路径，也没有写死的测试机 IP）"

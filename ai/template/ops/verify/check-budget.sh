@@ -94,8 +94,9 @@ if [ "$worst" -gt "$OPENING_CAP" ]; then
 fi
 
 if [ "$bad" -gt 0 ]; then
-  echo; echo "BUDGET-FAIL（$bad 处超预算）"
+  echo
   echo "  预算的唯一出处是 $L 的预算表。**放宽上限＝改规范**，要在 ai/rules/maintenance-log.md 记一条。"
+  echo "BUDGET-FAIL（$bad 处超预算）"
   exit 1
 fi
 echo "BUDGET-OK（逐份都在预算内；开场必读最贵一席 $worst 行 / 硬顶 $OPENING_CAP）"

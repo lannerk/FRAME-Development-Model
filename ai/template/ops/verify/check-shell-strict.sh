@@ -66,8 +66,8 @@ if [ "$files" = 0 ]; then
   echo "SHELL-STRICT-SKIP（$DIRS 下没有开 set -u 的 .sh —— 这条不适用）"; exit 0
 fi
 if [ "$n" -gt 0 ]; then
-  echo "SHELL-STRICT-FAIL（$n 处；扫了 $files 份开了 set -u 的脚本）"
   echo "  改法：那个函数里把 \$1 写成 \${1:-}（必填就写 \${1:?缺参数}），或者调用处把参数补上。"
+  echo "SHELL-STRICT-FAIL（$n 处；扫了 $files 份开了 set -u 的脚本）"
   exit 1
 fi
 echo "SHELL-STRICT-OK（扫了 $files 份开了 set -u 的脚本，没有「函数裸读 \$1 ＋ 有一处调用不带参数」的形状）"

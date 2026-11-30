@@ -106,8 +106,8 @@ else
 fi
 if [ "$fail" -gt 0 ]; then
   [ "$V" = 1 ] && { echo "$out"; echo; }
-  echo "ALL-FAIL ($pass green / $fail red · ${SECONDS}s total)"
   [ "$V" = 0 ] && echo "  For the detail: bash ops/verify/check-all.sh -v"
+  echo "ALL-FAIL ($pass green / $fail red · ${SECONDS}s total)"
   exit 1
 fi
 echo "ALL-OK ($pass guards all green · ${SECONDS}s total)"

@@ -42,6 +42,15 @@ STALE_DAYS="${MAIL_STALE_DAYS:-7}"
 MAXMAIL="${MAIL_MAX:-20}"
 CAP="${MAIL_CAP:-25}"
 TYPES="建议 转告 通知 请求 答复"
+# 🔴 「细节在哪」认归档（审查席 2026-11-30 报来）：任务卡、bug 单按规矩归档后（`workflow.md` §二：已过满 3 段成批移进
+# `tasks/archive/`、按原名平铺；bug 同理进 `bugs/archive/`）原路径就没了，信和归档行里写的 `ai/tasks/T-####…` 一律判「指不到」——
+# 于是**被信引用过的任务卡永远归不了档**，索引只涨不缩，最后顶到开场必读的硬顶。要保的是「顺着这一行找得回细节」，
+# 不是「它还在原处」：原处没有，就到同级的 `archive/` 里找同名（或同前缀）的那一份。
+in_archive() { local p="$1" a
+  case "$p" in ai/tasks/archive/*|ai/bugs/archive/*|ai/tasks/*/*|ai/bugs/*/*) return 1;; ai/tasks/*|ai/bugs/*) ;; *) return 1;; esac
+  a="${p%/*}/archive/${p##*/}"
+  [ -e "$a" ] && return 0
+  compgen -G "$a*" >/dev/null 2>&1; }
 SEATS="developer reviewer supervisor maintainer"
 # 【R&D 线的编外座位】研究席**只和监督席、审查席通信**（`ai/roles/researcher.md`：它写只在 `ai/RandD/`，
 # 要动别的目录得请监督席）。所以它**不进四席的投递口矩阵**——全连会凭空多出没人用的文件，
@@ -189,7 +198,7 @@ for f in "$D"/to-*/from-*.md; do
         # 而假红的唯一修法是把行号删掉＝**让规矩逼着人写得更含糊**。
         pth="${pth%%:*}"
         [ -z "$pth" ] && continue
-        [ -e "$pth" ] || { echo "  ✗  $tag —— 细节路径指不到：$pth"; bad=$((bad+1)); }
+        [ -e "$pth" ] || in_archive "$pth" || { echo "  ✗  $tag —— 细节路径指不到：$pth（原处与 archive/ 里都没有）"; bad=$((bad+1)); }
       done
     fi
     # ⑥ 不许在原处标已读
@@ -263,22 +272,85 @@ if [ -z "${MAIL_DIR:-}" ] && git rev-parse --git-dir >/dev/null 2>&1; then
   done < <(git ls-tree -r --name-only HEAD -- "$D/archive" 2>/dev/null | grep '\.md$' || true)
 fi
 
-# ⑨ 归档：文件名必须「一席一月一份」，每行必须写处置结果
+# ⑨ 归档：文件名「一席一月一份」· **表头五栏** · **每行五栏** · 处置结果非空 · 细节路径指得到
 # 【为什么要管文件名】共用一份归档 = 四席往同一个文件尾巴上追加，**git 冲突是必然的**（需求方 2026-09-15 指出）。
 # **归档归收信人**：维护席发给监督席的信，监督席处置完归进 `supervisor-<年月>.md`——**信发给谁就属于谁**。
+#
+# 【为什么从「只看处置结果非空」扩到「表头与栏数」】2026-11-06 一个消费项目的审查席实证：一条归档行只留了
+# 一句「可直接抄几件、可借鉴几条」，把结论（一个选型）和「细节在哪」的路径一起丢了，
+# 靠翻 git 历史里那封原信才找回。原来这里只判最后一格有没有字——
+# **那是在判文本影子，不是判要保的那件事**。要保的是「以后还能顺着这一行找回结论与细节」，
+# 所以判四件：表头就是 README 写的那五栏 · 每行栏数与表头一致 · 「处置结果」非空 · 「细节在哪」里的路径 `test -e` 过得去。
+#
+# 🔴 切列口径：**只按未转义的 `|` 切**（正文里要写竖线就写 `\|`）。
+# 直接 `awk -F'|'` 会把正文里的裸竖线当列边界，切出第 6 栏，于是「处置结果」取到空、好行被判红
+# （2026-11-06 迁移 70 条历史行时实测到的形状；这条守门第一版就栽在同一类事上）。
+ARCH_COLS="日期|谁发的|要做什么|细节在哪|处置结果"
+# 转义竖线 `\|` 先换成占位符再切列，最后换回来（用 bash 展开，不用 sed：BRE 里 `\|` 是「或」，会把空串也当匹配）
+arch_split() { local s="$1"; s="${s//\\|/$'\001'}"; printf '%s' "$s"; }
+arch_ncell() { arch_split "$1" | awk '{ l=$0; sub(/^[ \t]*\|/,"",l); sub(/[ \t]*\|[ \t]*$/,"",l); print split(l,a,"|") }'; }
+arch_cell() {  # $1=行 $2=第几格（从 1 起）
+  local v
+  v=$(arch_split "$1" | awk -v k="$2" '{ l=$0; sub(/^[ \t]*\|/,"",l); sub(/[ \t]*\|[ \t]*$/,"",l)
+    n=split(l,a,"|"); if (k<=n) { v=a[k]; gsub(/^[ \t]+|[ \t]+$/,"",v); print v } }')
+  v="${v//$'\001'/\\|}"; printf '%s' "$v"
+}
 for f in "$D"/archive/*.md; do
   [ -f "$f" ] || continue
   bn=$(basename "$f")
   if ! printf '%s' "$bn" | grep -qE "^(developer|reviewer|supervisor|maintainer|$RND_SEAT)-[0-9]{4}-[0-9]{2}\.md$"; then
     echo "  ✗  $f —— 归档文件名要「一席一月一份」：<席>-<YYYY-MM>.md（共用一份必然 git 冲突）"; bad=$((bad+1))
   fi
+  # ① 表头五栏：取第一行表格行（跳过分隔行）
+  hdr=""
   while IFS= read -r line; do
+    line="${line%$'\r'}"                        # 归档里有 CRLF 写的（实测有一份是这样），不剥掉尾 `|` 就剥不着、多切一栏
     case "$line" in '|'*) ;; *) continue;; esac
-    case "$line" in '|---'*|'| 日期 '*) continue;; esac
-    stripped=$(printf '%s' "$line" | tr -d '| ')
-    [ -z "$stripped" ] && continue
-    res=$(printf '%s' "$line" | awk -F'|' '{print $(NF-1)}' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-    [ -n "$res" ] || { echo "  ✗  $f —— 归档行没写处置结果（照做 / 转成 T-#### / 拒收：理由）"; bad=$((bad+1)); }
+    case "$line" in '|---'*) continue;; esac
+    hdr="$line"; break
+  done < "$f"
+  got=""; if [ -n "$hdr" ]; then
+    hn=$(arch_ncell "$hdr"); i=1
+    while [ "$i" -le "$hn" ]; do [ -n "$got" ] && got="$got|"; got="$got$(arch_cell "$hdr" "$i")"; i=$((i+1)); done
+  fi
+  if [ "$got" != "$ARCH_COLS" ]; then
+    echo "  ✗  $f —— 归档表头必须是五栏「| 日期 | 谁发的 | 要做什么 | 细节在哪 | 处置结果 |」，现在是：${got:-没有表头}"
+    bad=$((bad+1))
+  fi
+  # ② 每行五栏 · ③ 处置结果非空 · ④ 细节路径指得到
+  while IFS= read -r line; do
+    line="${line%$'\r'}"
+    case "$line" in '|'*) ;; *) continue;; esac
+    case "$line" in '|---'*) continue;; esac
+    [ "$line" = "$hdr" ] && continue
+    n=$(arch_ncell "$line"); [ "$n" -eq 0 ] && continue
+    tag="$f: $(arch_cell "$line" 1)"
+    if [ "$n" -ne 5 ]; then
+      echo "  ✗  $tag —— 归档行 $n 栏 / 表头 5 栏：按表头补齐（没有内容写 —）；正文里的竖线写成 \\|"; bad=$((bad+1)); continue
+    fi
+    where=$(arch_cell "$line" 4); res=$(arch_cell "$line" 5)
+    [ -n "$where" ] || { echo "  ✗  $tag —— 「细节在哪」是空的（没有就写 —）"; bad=$((bad+1)); }
+    [ -n "$res" ] || { echo "  ✗  $tag —— 归档行没写处置结果（照做 / 转成 T-#### / 拒收：理由）"; bad=$((bad+1)); }
+    case "$where" in —|-|'') continue;; esac
+    # 路径取法与信箱同一套：按整个字换分隔符，**不用 tr，也不写进方括号**——两样在 C 语言环境下都按字节算，
+    # 中文文件名会被截断成假红（监督席 2026-11-27 实测：单独跑、外面没设 UTF-8 时多报 3 处，所指文件都在）。
+    for pth in $(printf '%s' "$where" | sed -E 's/(`|·|、|,|，)/ /g' | grep -oE '[A-Za-z0-9_./-]+/[^[:space:]]+' || true); do
+      case "$pth" in *…*|*'*'*|*'{'*|*'\'*) continue;; esac   # A…B 缩略 / 通配 / 转义过的记号，**判不了就不判**
+      pth="${pth%%:*}"
+      for z in '）' ')' '」' '』' '”' '〉' '》' '】'; do pth="${pth%"$z"}"; done   # 引号里的后缀按整串去，与语言环境无关
+      [ -z "$pth" ] && continue
+      # 只判**本仓库自己的**路径：`src/` 不在内——信里常引上游项目的 `src/*`，不在本仓库，判了就是假红。
+      # `to-xxx/...` 是信箱里的相对写法（相对 `ai/mail/`），认它。
+      case "$pth" in
+        ai/*|ops/*|docs/*|product/*|claude-outputs/*|archive/*|dist/*|tmp/*|schemas/*) chk="$pth" ;;
+        to-*/*) chk="ai/mail/$pth" ;;
+        *) continue ;;
+      esac
+      [ -e "$chk" ] && continue
+      compgen -G "$chk*" >/dev/null 2>&1 && continue        # `ai/tasks/T-0143` 这种文件名前缀简称，对得上就算指得到
+      in_archive "$chk" && continue                          # 任务卡 / bug 单归档了：到 archive/ 里找得到就算
+      echo "  ✗  $tag —— 「细节在哪」指不到：$pth（原处与 archive/ 里都没有；归档要能回答「细节在哪」）"; bad=$((bad+1))
+    done
   done < "$f"
 done
 
@@ -297,10 +369,12 @@ for peer in $RND_PEERS; do
   done
 done
 
+# 🔴 **结论行固定是最后一行**（审查席 2026-11-30：各席按 `tail -1` 判红绿，原来 MAIL-FAIL 后面还跟一句说明，
+# 红着被当成没红，那一轮就带着红提交了）。说明放在结论前面。
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "MAIL-FAIL（$bad 处）"
   echo "  规矩在 $D/README.md：只放未读 · 处置完移进 archive/<收信席>-<年月>.md · 信传话台账传活。"
+  echo "MAIL-FAIL（$bad 处）"
   exit 1
 fi
 echo "MAIL-OK（扫了 $nbox 份投递口（其中外部项目 $nout 份），未处置 $(cat "$D"/to-*/from-*.md 2>/dev/null | grep -cE '^\| 2[0-9]{3}-' || true) 封，都在期内）"

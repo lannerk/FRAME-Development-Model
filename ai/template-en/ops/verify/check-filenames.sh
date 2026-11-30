@@ -81,8 +81,8 @@ done < <(list | awk '{ k=tolower($0); if (k in seen) { print seen[k]; print $0 }
 
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "FILENAMES-FAIL ($bad problems)"
   echo "  Do not use angle brackets for a placeholder directory -- use something like _PROJECT_."
+  echo "FILENAMES-FAIL ($bad problems)"
   exit 1
 fi
 # 🔴 **An empty scan is not green** (Reviewer 2026-10-25, from the Supervisor's comparison: a missing dependency is red by default; a skip must say why).

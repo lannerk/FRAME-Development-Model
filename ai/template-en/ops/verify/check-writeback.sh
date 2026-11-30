@@ -20,9 +20,9 @@ if [ "$n" -gt 0 ]; then
   echo "  ✗  $D still holds $n changes not merged into the repo:"
   find "$D" -type f ! -name '.gitkeep' | sed 's/^/     /' | head -20
   echo
-  echo "WRITEBACK-FAIL ($n not written back)"
   echo "  Developer seat: try the four-step ladder in docs/ops/realmachine.md once more (normal write-back -> the rename trick -> change path -> ask for permission)."
   echo "  Empty this directory once they are merged in. **Parked is not delivered.**"
+  echo "WRITEBACK-FAIL ($n not written back)"
   exit 1
 fi
 echo "WRITEBACK-OK (nothing parked)"

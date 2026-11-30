@@ -104,8 +104,8 @@ if [ "$FIX" = 1 ] && [ "$fixed" -gt 0 ]; then
 fi
 if [ "$bad" -gt 0 ]; then
   printf '%s' "$report"
-  echo "CACHEBUST-FAIL（$bad 处对不上；这一页共 $n 处引用）"
   echo "  怎么修：bash ops/verify/check-cachebust.sh --fix 然后把 $PAGE 抄一份到原型镜像"
+  echo "CACHEBUST-FAIL（$bad 处对不上；这一页共 $n 处引用）"
   exit 1
 fi
 echo "CACHEBUST-OK（$n 处引用的版本串都等于文件内容的指纹）"

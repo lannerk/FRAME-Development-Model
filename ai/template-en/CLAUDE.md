@@ -79,7 +79,7 @@ before a round ends, `pending` must be down to zero (`bash ops/verify/check-inbo
 2. **Before starting, check whether an existing capability already supports it** — whatever the frameworks, libraries and platforms chosen in the task's linked spec can do, use them first, **read that version's official source and docs, do not guess**.
 3. **Use what was chosen directly; don't smear a layer between yourself and it** — an external abstraction the requester asked for (contract, adapter) doesn't count; for a missing capability change the design first, and record an AD if you build it yourself.
 4. **Review and oversight give opinions, not orders** — you may push back, but with evidence (source / official docs / measured on the real machine). The three sides are equals.
-5. **Do not bother the Requester with anything you can finish yourself.**
+5. **Do not bother the Requester with anything you can finish yourself** -- a command your session cannot run goes to the runner, **no approval needed** (`docs/guide/seat-runner.md`).
 6. **Give the best solution, not compliance.**
 7. **Every conclusion carries evidence**: source line numbers / measured numbers / official docs. "I think" does not count.
 

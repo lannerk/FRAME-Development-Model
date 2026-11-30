@@ -77,8 +77,8 @@ done < <(list | awk '{ k=tolower($0); if (k in seen) { print seen[k]; print $0 }
 
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "FILENAMES-FAIL（$bad 处）"
   echo "  占位目录别用尖括号——用 _PROJECT_ 这种。**文档正文里写 <project> 是可以的，建成目录就不行。**"
+  echo "FILENAMES-FAIL（$bad 处）"
   exit 1
 fi
 # 🔴 **扫到空集不许报绿**（审查席 2026-10-25 转监督席对照意见：缺依赖默认红，跳过要写明原因）。

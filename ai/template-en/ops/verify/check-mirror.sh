@@ -79,8 +79,8 @@ fi
 
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "MIRROR-FAIL ($bad)"
   echo "  The rule: change $SRC and mirror it into $DST in the same round. The backlog is in $BASE, **shrink only**."
+  echo "MIRROR-FAIL ($bad)"
   exit 1
 fi
 echo "MIRROR-OK (the mirror matches the source; $(grep -c . "$BASE" 2>/dev/null || echo 0) backlog files await the owning seat)"

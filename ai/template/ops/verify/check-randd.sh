@@ -89,8 +89,8 @@ for t in "$D"/*/; do
 done
 
 if [ "$bad" -gt 0 ]; then
-  echo "RANDD-FAIL（$bad 处）"
   echo "  规矩在 $D/README.md：一话题一目录 · 四个归档目录各有 INDEX.md · 活的那三份有上限 · 九条判据全绿才算毕业。"
+  echo "RANDD-FAIL（$bad 处）"
   exit 1
 fi
 echo "RANDD-OK（$topics 个话题：骨架齐、索引在、活文件没超、毕业的都自查过）"

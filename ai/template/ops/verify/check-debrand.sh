@@ -67,10 +67,10 @@ done < "$WORDS"
 
 if [ "$hits" -gt 0 ]; then
   echo
-  echo "DEBRAND-FAIL（$hits 处）"
   echo "  这些都会随同步进**开源仓库**。判据：**换一个完全无关的项目拿去用，不需要改一个字。**"
   echo "  改法：项目专属的路径进 ops/verify/paths.env（seed）；故事里的提交号、机器、文件名换成通用说法；"
   echo "  规矩背后的「为什么」留着——那才是它存在的理由。"
+  echo "DEBRAND-FAIL（$hits 处）"
   exit 1
 fi
 echo "DEBRAND-OK（模板与源仓库里没有宿主项目的私有内容；扫了：$(echo $DIRS | tr ' ' ',')）"

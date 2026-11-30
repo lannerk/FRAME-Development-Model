@@ -75,8 +75,8 @@ fi
 
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "MIRROR-FAIL（$bad 处）"
   echo "  规矩：$SRC 改了，当轮镜像到 $DST（conventions §四.22）。存量在 $BASE，**只许缩小**。"
+  echo "MIRROR-FAIL（$bad 处）"
   exit 1
 fi
 echo "MIRROR-OK（镜像与源一致；基线里 $(grep -c . "$BASE" 2>/dev/null || echo 0) 份存量待审查席对齐）"

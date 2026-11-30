@@ -34,8 +34,8 @@ for d in $DIRS; do
 done
 [ "$files" = 0 ] && { echo "CSS-SELFREF-SKIP（$DIRS 下没有样式文件）"; exit 0; }
 if [ "$n" -gt 0 ]; then
-  echo "CSS-SELFREF-FAIL（$n 处；扫了 $files 份）"
   echo "  改法：把右边换回真实值。自引用的变量解析成空，用它的地方静默回落——页面不报错、日志里什么都没有。"
+  echo "CSS-SELFREF-FAIL（$n 处；扫了 $files 份）"
   exit 1
 fi
 echo "CSS-SELFREF-OK（扫了 $files 份样式/页面文件，没有自引用的 CSS 变量）"

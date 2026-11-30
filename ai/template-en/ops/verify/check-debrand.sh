@@ -75,11 +75,11 @@ done < "$WORDS"
 
 if [ "$hits" -gt 0 ]; then
   echo
-  echo "DEBRAND-FAIL ($hits)"
   echo "  All of these ride into the **open-source repository** on the next sync. The criterion: **it can be taken to a"
   echo "  completely unrelated project without changing a single character.**"
   echo "  How to fix: project-specific paths go into ops/verify/paths.env (class seed); commit ids, machines and file"
   echo "  names in the stories become generic; keep the \"why\" behind each rule -- that is the reason it exists."
+  echo "DEBRAND-FAIL ($hits)"
   exit 1
 fi
 echo "DEBRAND-OK (no host-project content in the templates or the source repository; scanned: $(echo $DIRS | tr ' ' ','))"

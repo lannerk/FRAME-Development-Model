@@ -116,8 +116,8 @@ done
 
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "ROOT-FAIL（$bad 处）"
   echo "  顶层清单的唯一出处是 $L §一；豁免写进 $ALLOW（一行一条，**显式豁免，不写「以后注意」**）。"
+  echo "ROOT-FAIL（$bad 处）"
   exit 1
 fi
 echo "ROOT-OK（根上没有清单外的东西，旧名字没复活，草稿区命名带日期）"

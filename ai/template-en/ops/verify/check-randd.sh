@@ -96,8 +96,8 @@ for t in "$D"/*/; do
 done
 
 if [ "$bad" -gt 0 ]; then
-  echo "RANDD-FAIL ($bad)"
   echo "  The rules are in $D/README.md: one directory per topic; an INDEX.md in each archive dir; caps on the live files; nine green criteria before graduation."
+  echo "RANDD-FAIL ($bad)"
   exit 1
 fi
 echo "RANDD-OK ($topics topics: skeletons complete, indexes present, live files within their caps, graduations self-checked)"

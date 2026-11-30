@@ -99,8 +99,9 @@ if [ "$worst" -gt "$OPENING_CAP" ]; then
 fi
 
 if [ "$bad" -gt 0 ]; then
-  echo; echo "BUDGET-FAIL ($bad over budget)"
+  echo
   echo "  The only source of the budget is the table in $L. **Relaxing a limit = changing the rules**, and needs an entry in ai/rules/maintenance-log.md."
+  echo "BUDGET-FAIL ($bad over budget)"
   exit 1
 fi
 echo "BUDGET-OK (every file within budget; the most expensive opening read is $worst lines / cap $OPENING_CAP)"

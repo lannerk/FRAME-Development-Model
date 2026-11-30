@@ -123,6 +123,7 @@ No replies needed: none of them is "a new question I cannot settle"
 or the same thing keeps arriving, **tell the Requester and the sender after checking the mail**: "stop sending it here; this belongs in a task".
 There are only three ways to handle a letter, and **when you are done you move that row out of the mailbox into `ai/mail/archive/<my seat>-<YYYY-MM>.md`** (append one row, with the outcome) —
 🔴 **the archive belongs to the recipient**: a letter the Maintainer seat sent to the Supervisor seat is archived by the **Supervisor seat** into `supervisor-<YYYY-MM>.md` — **a letter belongs to whoever it was sent to**, and the sender archives nothing (to look up what you sent, read the recipient's file). Archive header: `| Date | From | What had to be done | Where the detail is | Outcome |`.
+`check-mail.sh` really checks this row (not just "has text"): the header is the five columns above . **every row has as many columns as the header** . "Outcome" is not empty . **the in-repo paths in "Where the detail is" pass `test -e`** (`-` is not checked; a task card or bug sheet archived into `archive/` counts when it is found there). Write `\|` for a bar in the text -- a bare `|` is taken for a column edge and cuts the row wrong (the guard cuts only on unescaped `|`).
 **one archive per seat, not one shared file**: a shared file means all four seats appending to the same end of the same file, and **a git conflict is then a certainty** (pointed out by the Requester on 2026-09-15):
 
 | Outcome | When | What the archive row says |

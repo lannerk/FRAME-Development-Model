@@ -5,7 +5,9 @@
 #         （审查通过那一轮；不给标题就取 ai/state/now.md 第七节代码块的第一行；workflow.md §七之二）
 #       存档提交（一段做完、自动检查全绿、还没审）：再加 --unreviewed，标题自动带「未审：」（需求方 2026-10-05）
 #       共写文件（信箱 · 归档 · 记忆）：**名字里带本席的自动带上，其余的在 `--` 后点名才提交**（见下「共写文件按文件名分」）
-# 退出码 0 = 提交好了（或 --dry 演练通过）；1 = 前置条件不满足（原样退出，什么都没动）；2 = 结构不对。
+#       自测：bash ops/scripts/commit-round.sh --selftest   （--selftest --break 必须变红）
+# 退出码 0 = 提交好了（或 --dry 演练通过）；1 = 前置条件不满足（原样退出，什么都没动）；2 = 结构不对；
+#        3 = 提交好了，但真暂存区没能对齐到新提交（照提示跑那一条 reset，或在 SourceTree 里刷新）。
 #
 # 【边界，一个字都不许越】
 #   · **默认只做 add + commit，不 push。** 推送是需求方的事（他用 SourceTree）——
@@ -13,6 +15,7 @@
 #     推不上原样报、不重试、不碰凭据、永不 `--force`（需求方 2026-10-25 在一个项目里授权：「每次提交，你可以顺便推送远端和github远端吗」）。
 #   · **永不 amend / rebase / reset / checkout / cherry-pick / force**——那些会改写历史，
 #     而 SourceTree 正开着这个仓库，历史被改写它会显示成一团乱麻，恢复要人工。
+#     （唯一的例外不改历史：提交成功后 `reset -q -- <本次的路径>`，只把真暂存区里这几份对齐到新提交，见文末）
 #   · **永不动 git config**（`core.autocrlf` 这类是需求方 Windows 侧的设置，动了满屏假 diff）。
 #   · **永不新建/切换分支**，就在当前分支上提交。
 #
@@ -27,6 +30,45 @@
 # Windows 侧不一样，不关掉会把一堆「mode change 100644 → 100755」塞进提交，
 # 那是纯噪音，而且会让 SourceTree 的 diff 满屏飘红。
 set -u
+
+# ── --selftest [--break]：在一个临时仓库里把三种情形各提交一次（审查席 2026-11-30 报来的三处尾巴）──
+#   ① `git mv` 之后提交：新旧两侧都进提交（旧版只列新路径，旧路径的删除要另提一次）；
+#   ② 提交后 `git status` 对本次的路径是干净的（旧版不碰真暂存区，提交前暂存过的旧内容会把刚提交的改回去）；
+#   ③ 别人暂存的文件不被带走、也不被清掉。
+#   `--break` 把上面两处修补关掉（列文件时认改名、提交后不对齐暂存区），**必须变红**——证明这几条断言真的咬在修补上。
+if [ "${1:-}" = --selftest ]; then
+  BRK=0; [ "${2:-}" = --break ] && BRK=1
+  ST="$(mktemp -d "${TMPDIR:-/tmp}/cr_st.XXXXXX")" || { echo "COMMIT-ROUND-SELFTEST-FAIL（建不了临时目录）"; exit 2; }
+  SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  ( set -e; cd "$ST"; git init -q
+    mkdir -p ops/scripts ai/rules ai/tasks/archive docs tmp
+    cp "$SELF" ops/scripts/commit-round.sh
+    printf '## 七、文件归属\n\n| 路径 | 归谁 |\n|---|---|\n| `ai/tasks/*` | 审查席 |\n| `docs/*` | 维护席 |\n' > ai/rules/layout.md
+    printf 'tmp/\n' > .gitignore
+    echo a > ai/tasks/T-0001-a.md; echo v1 > ai/tasks/index.md; echo d1 > docs/x.md
+    git add -A; git -c user.name=st -c user.email=st@example.invalid commit -qm init
+    git mv ai/tasks/T-0001-a.md ai/tasks/archive/T-0001-a.md
+    echo v2 > ai/tasks/index.md; git add ai/tasks/index.md; echo v3 > ai/tasks/index.md
+    echo d2 > docs/x.md; git add docs/x.md
+    echo "$(date +%s) ALL-OK" > tmp/.check-all.last ) >/dev/null 2>&1 || { echo "COMMIT-ROUND-SELFTEST-FAIL（临时仓库没搭起来）"; rm -rf "$ST"; exit 2; }
+  out="$(cd "$ST" && CR_SELFTEST=1 CR_SELFTEST_BREAK=$BRK bash ops/scripts/commit-round.sh "selftest" --seat 审查席 2>&1)"; rc=$?
+  pass=0; fail=0
+  chk() { if eval "$2"; then pass=$((pass+1)); echo "  ✓  $1"; else fail=$((fail+1)); echo "  ✗  $1"; fi; }
+  chk "脚本退出码 0（实际 $rc）" '[ "$rc" = 0 ]'
+  chk "① 改名两侧都进了提交：HEAD 里只有 archive/ 那一份" \
+      '[ -z "$(git -C "$ST" ls-tree HEAD -- ai/tasks/T-0001-a.md)" ] && [ -n "$(git -C "$ST" ls-tree HEAD -- ai/tasks/archive/T-0001-a.md)" ]'
+  chk "② 提交后 ai/tasks 在 git status 里是干净的" '[ -z "$(git -C "$ST" status --porcelain -- ai/tasks)" ]'
+  chk "② 提交的是工作区最新那份（v3），不是先前暂存的 v2" '[ "$(git -C "$ST" show HEAD:ai/tasks/index.md)" = v3 ]'
+  chk "③ 别人暂存的 docs/x.md 没被带进提交" '[ "$(git -C "$ST" show HEAD:docs/x.md)" = d1 ]'
+  chk "③ 别人暂存的 docs/x.md 仍在暂存区" '[ "$(git -C "$ST" diff --cached --name-only)" = docs/x.md ]'
+  rm -rf "$ST"
+  if [ "$fail" -gt 0 ]; then
+    [ "$rc" = 0 ] || printf '%s\n' "$out" | tail -5 | sed 's/^/     /'
+    echo "COMMIT-ROUND-SELFTEST-FAIL（$fail 条红 / $((pass+fail)) 条$([ "$BRK" = 1 ] && echo "；--break 下这正是要的结果")）"; exit 1
+  fi
+  echo "COMMIT-ROUND-SELFTEST-OK（$pass 条全绿$([ "$BRK" = 1 ] && echo "——🔴 --break 下不该绿，说明断言没咬在修补上")）"
+  [ "$BRK" = 1 ] && exit 1; exit 0
+fi
 # 🔴 **只读的 git 调用一律不许建 index.lock**（监督席 2026-09-24 报的根因，实测过两次）：
 # Cowork 本机工作区默认**没有删除权限**，而 `git status` / `git diff` 这类只读调用会顺手刷新索引、
 # **建得出 `.git/index.lock` 却删不掉**——于是守门跑一次就在需求方的仓库里留一把死锁，
@@ -223,11 +265,13 @@ if [ "$DRY" = 1 ]; then
   # 【为什么要带上未跟踪文件】`git diff` **看不见新建的文件**，于是本轮新开的 `T-0038` 在 --dry 里
   # 永远捞不到（审查席 2026-09-15 实测报来）。真提交时 `add -A` 会把它纳入，**只有演练是瞎的**——
   # 演练和真提交说法不一致，比不演练更糟。
-  D_FILES="$({ G diff HEAD --name-only -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
+  # 🔴 **`--no-renames`：改名的两侧都要列出来**（审查席 2026-11-30 实测三次：`git mv` 进 archive/ 之后提交，
+  # 默认的改名识别只列新路径，旧路径的删除进不了提交，HEAD 里同时留两份，只能另提一次）。
+  D_FILES="$({ G diff HEAD --name-only $([ "${CR_SELFTEST_BREAK:-0}" = 1 ] || echo --no-renames) -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
   [ -z "$D_FILES" ] && { echo "没有要提交的改动（工作区是干净的）。"; exit 0; }
   CAND="$D_FILES"
 else
-  CAND="$({ G diff HEAD --name-only -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
+  CAND="$({ G diff HEAD --name-only $([ "${CR_SELFTEST_BREAK:-0}" = 1 ] || echo --no-renames) -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
   [ -z "$CAND" ] && { echo "没有要提交的改动（工作区是干净的）。"; exit 0; }
 fi
 
@@ -331,17 +375,25 @@ if [ "$GUARD_RED" = 1 ]; then
   GUARD="$GUARD ⚠ 红项与本次提交无关（$REDS），没拦"
 fi
 
+# 🔴 **真暂存区在提交前一个字都不动，本次的文件只进临时索引**（审查席 2026-11-30 实测）：原来先对真暂存区 `add`，
+# 挂载盘上它会因为删不掉 index.lock 静默失败，而提交走的是临时索引——于是提交成功了，真暂存区却还停在提交前，
+# `git diff --cached` 显示会把刚提交的东西「改回去」，下一个在 SourceTree 里提交的人会被带进去。
+# 现在：临时索引从 HEAD 读起、只加本次的文件；提交成功后再把**这几个路径**在真暂存区里对齐到新 HEAD（文末）。
+TIDX=""
+CI() { if [ -n "$TIDX" ]; then GIT_INDEX_FILE="$TIDX" G "$@"; else G "$@"; fi; }   # 「本次要提交的那份索引」
 if [ "$DRY" != 1 ]; then
   if [ -n "$MINE" ]; then
-    # 只暂存自己的那几份；**不动别席已经暂存的东西**（不许 reset，SourceTree 安全五不许）
     set --; while IFS= read -r f; do [ -n "$f" ] && set -- "$@" "$f"; done <<< "$(printf '%s\n' "$MINE" | grep .)"
-    GIT_LITERAL_PATHSPECS=1 G add -A -- "$@"
+    TIDX="$(mktemp "${TMPDIR:-/tmp}/cr_idx.XXXXXX")" || { echo "⛔ 建不了临时索引，没有提交。"; exit 1; }
+    { GIT_INDEX_FILE="$TIDX" G read-tree HEAD && GIT_INDEX_FILE="$TIDX" GIT_LITERAL_PATHSPECS=1 G add -A -- "$@"; } \
+      || { echo "⛔ 临时索引里加不进本次的文件，没有提交。"; rm -f "$TIDX"; exit 1; }
+    CHK=(-- "$@")
   else
-    G add -A
+    G add -A || { echo "⛔ git add -A 失败（多半是锁），没有提交。"; exit 1; }
+    CHK=()
   fi
-  if [ -n "$MINE" ]; then CHK=(-- "$@"); else CHK=(); fi
-  if GIT_LITERAL_PATHSPECS=1 G diff --cached --quiet HEAD "${CHK[@]}"; then
-    echo "没有要提交的改动（工作区是干净的）。"; exit 0
+  if GIT_LITERAL_PATHSPECS=1 CI diff --cached --quiet HEAD "${CHK[@]}"; then
+    [ -n "$TIDX" ] && rm -f "$TIDX"; echo "没有要提交的改动（工作区是干净的）。"; exit 0
   fi
 fi
 
@@ -349,7 +401,7 @@ fi
 if [ "$DRY" = 1 ]; then
   names="${MINE:-$D_FILES}"; diffsrc="HEAD"
 else
-  names="${MINE:-$(G diff --cached --name-only)}"; diffsrc="--cached"
+  names="${MINE:-$(CI diff --cached --name-only)}"; diffsrc="--cached"
 fi
 # 【为什么 stat 也要限定】不限定的话「范围」会报全仓的 14 files changed，而实际提交只有 5 个，
 # 审查席 2026-09-15 报过「两个文件数对不上」，**限定之后两个数永远同源**。
@@ -359,9 +411,9 @@ if [ -n "$MINE" ]; then
   # 改成把清单塞进数组再一次性传给 G。
   set --
   while IFS= read -r f; do [ -n "$f" ] && set -- "$@" "$f"; done <<< "$(printf '%s\n' "$MINE" | grep .)"
-  stat=$(G diff "$base" --shortstat -- "$@" | sed 's/^ *//')
+  stat=$(CI diff "$base" --shortstat --no-renames -- "$@" | sed 's/^ *//')
 else
-  stat=$(G diff "$base" --shortstat | sed 's/^ *//')
+  stat=$(CI diff "$base" --shortstat --no-renames | sed 's/^ *//')
 fi
 [ -z "$stat" ] && stat="无行级差异（全是新建文件）"
 # 新建（未跟踪）的那几个不在 shortstat 里，单独报一个数，**两个数加起来就是「范围」那个文件数**
@@ -385,7 +437,7 @@ fi
 #   ③ `ai/decisions/index.md` 里「**下一个可用编号** AD539」——那是还没用的号。
 # 新判据：只看 `ai/decisions/AD####-####.md` 的**新增表格行**，且必须是行首那一格就是 AD 号
 # （`| AD538 | …`）——**那才是「这一轮定了什么」**。宁可漏捞：多捞会让提交信息说谎。
-ads=$(G diff $diffsrc -- 'ai/decisions/AD[0-9]*-[0-9]*.md' \
+ads=$(CI diff $diffsrc -- 'ai/decisions/AD[0-9]*-[0-9]*.md' \
       | grep -E '^\+\|[[:space:]]*(\*\*)?AD[0-9]{3,4}(\*\*)?[[:space:]]*\|' \
       | grep -oE 'AD[0-9]{3,4}' | sort -u | head -12 | paste -sd' ' -)
 # 新建的决策号段文件（整份新增）在 diff 里没有「+| ADxxx |」的上下文差异，单独兜一次
@@ -426,20 +478,20 @@ fi
 #   临时索引从 HEAD 读起 → 只把本次的文件加进去 → write-tree → commit-tree → update-ref（带旧值：比较后交换，
 #   别人在这期间提交过就失败、什么都不改）。**用临时索引**是为了不把别人在 SourceTree 里暂存的东西带进来
 #   （原来 `git commit -- <路径>` 的 --only 语义，就是这个意思）。
-MSGF="$(mktemp "${TMPDIR:-/tmp}/cr_msg.XXXXXX")" && TIDX="$(mktemp "${TMPDIR:-/tmp}/cr_idx.XXXXXX")" || { echo "⛔ 建不了临时文件，没有提交。"; exit 1; }
+MSGF="$(mktemp "${TMPDIR:-/tmp}/cr_msg.XXXXXX")" || { [ -n "$TIDX" ] && rm -f "$TIDX"; echo "⛔ 建不了临时文件，没有提交。"; exit 1; }
 printf '%s\n' "$MSG" > "$MSGF"
 OLD="$(G rev-parse --verify HEAD)"
 ok=1
-if [ -n "$MINE" ]; then
-  GIT_INDEX_FILE="$TIDX" G read-tree HEAD || ok=0
-  [ "$ok" = 1 ] && { GIT_INDEX_FILE="$TIDX" GIT_LITERAL_PATHSPECS=1 G add -A -- "$@" || ok=0; }
-  [ "$ok" = 1 ] && TREE="$(GIT_INDEX_FILE="$TIDX" G write-tree)" || ok=0
-else
-  TREE="$(G write-tree)" || ok=0
-fi
+TREE="$(CI write-tree)" || ok=0
 [ "$ok" = 1 ] && NEW="$(G commit-tree "$TREE" -p "$OLD" -F "$MSGF")" || ok=0
 [ "$ok" = 1 ] && { G update-ref -m "commit (commit-round): $TITLE" "refs/heads/$br" "$NEW" "$OLD" || ok=0; }
-rm -f "$MSGF" "$TIDX" 2>/dev/null
+# 🔴 **提交成功后，只把本次的路径在真暂存区里对齐到新 HEAD**——别人暂存的其他文件不动。这是只带路径的 reset：
+# 不动分支、不动工作区、不改历史（文件头「永不 reset」管的是挪分支的那种）。对不齐（多半是锁）就明说，退出码 3。
+IDXSYNC=ok
+if [ "$ok" = 1 ] && [ -n "$TIDX" ] && [ "${CR_SELFTEST_BREAK:-0}" != 1 ]; then
+  GIT_LITERAL_PATHSPECS=1 G reset -q -- "$@" 2>/dev/null || IDXSYNC=fail
+fi
+rm -f "$MSGF" ${TIDX:+"$TIDX"} 2>/dev/null
 
 # ── 收尾：本脚本自己留下的锁与临时对象（**成功和失败都收**）──
 # 沙箱默认没有删除权限时，git 建得出锁、删不掉（memory 类型 6）。**只动这次运行期间新出现的**（mtime ≥ 开始时刻），
@@ -482,3 +534,8 @@ else
   echo "   **没有推送** —— 去 SourceTree 看一眼再 push。（用时 $(( $(date +%s) - START )) 秒）"
 fi
 NOTE_SHARED
+if [ "$IDXSYNC" != ok ]; then
+  echo "⚠️  提交好了，但真暂存区没能对齐到新提交（多半是锁）。不对齐的话，下一个在 SourceTree 里提交的人会把刚提交的改回去。"
+  echo "   有权限的会话跑一次：git reset -q -- <本次的 $(printf '%s\n' "$MINE" | grep -c .) 个路径>（只动暂存区），或在 SourceTree 里刷新后核对暂存区。"
+  exit 3
+fi

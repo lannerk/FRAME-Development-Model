@@ -62,8 +62,8 @@ if [ "$files" = 0 ]; then
   echo "SHELL-STRICT-SKIP (no .sh with set -u under $DIRS -- not applicable)"; exit 0
 fi
 if [ "$n" -gt 0 ]; then
-  echo "SHELL-STRICT-FAIL ($n; scanned $files scripts with set -u)"
   echo "  Fix: write \${1:-} in that function (or \${1:?missing argument} when it is mandatory), or pass the argument at the call."
+  echo "SHELL-STRICT-FAIL ($n; scanned $files scripts with set -u)"
   exit 1
 fi
 echo "SHELL-STRICT-OK (scanned $files scripts with set -u; no function reads \$1 bare with a no-argument call)"

@@ -101,8 +101,8 @@ else
 fi
 if [ "$fail" -gt 0 ]; then
   [ "$V" = 1 ] && { echo "$out"; echo; }
-  echo "ALL-FAIL（$pass 绿 / $fail 红 · 共 ${SECONDS}s）"
   [ "$V" = 0 ] && echo "  看详情：bash ops/verify/check-all.sh -v"
+  echo "ALL-FAIL（$pass 绿 / $fail 红 · 共 ${SECONDS}s）"
   exit 1
 fi
 echo "ALL-OK（$pass 条守门全绿 · 共 ${SECONDS}s）"

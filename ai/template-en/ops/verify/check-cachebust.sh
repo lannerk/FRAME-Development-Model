@@ -104,8 +104,8 @@ fi
 
 if [ "$bad" -gt 0 ]; then
   printf '%s' "$report"
-  echo "CACHEBUST-FAIL ($bad mismatched; $n references on this page)"
   echo "  How to fix: bash ops/verify/check-cachebust.sh --fix, then copy $PAGE into the prototype mirror"
+  echo "CACHEBUST-FAIL ($bad mismatched; $n references on this page)"
   exit 1
 fi
 echo "CACHEBUST-OK ($n references, every version string equals its file's fingerprint)"

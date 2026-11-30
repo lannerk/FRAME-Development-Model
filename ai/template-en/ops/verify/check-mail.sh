@@ -46,6 +46,17 @@ STALE_DAYS="${MAIL_STALE_DAYS:-7}"
 MAXMAIL="${MAIL_MAX:-20}"
 CAP="${MAIL_CAP:-25}"
 TYPES="suggestion hand-over notice request reply"
+# 🔴 "Where the detail is" accepts the archive (reported by the Reviewer seat 2026-11-30): once task cards and bug sheets are
+# archived as the rules say (`workflow.md` §2: passed for 3 stages, moved in batches into `tasks/archive/` under the same name;
+# bugs likewise into `bugs/archive/`), the original path is gone and every `ai/tasks/T-####...` in a letter or an archive row
+# went red -- so **a task card any letter ever mentioned could never be archived**, the index only grew and finally hit the
+# opening-read cap. What must hold is "this row still leads to the detail", not "it is still where it was": when the original
+# path is gone, look in the sibling `archive/` for the same name (or the same prefix).
+in_archive() { local p="$1" a
+  case "$p" in ai/tasks/archive/*|ai/bugs/archive/*|ai/tasks/*/*|ai/bugs/*/*) return 1;; ai/tasks/*|ai/bugs/*) ;; *) return 1;; esac
+  a="${p%/*}/archive/${p##*/}"
+  [ -e "$a" ] && return 0
+  compgen -G "$a*" >/dev/null 2>&1; }
 SEATS="developer reviewer supervisor maintainer"
 # [The extra seat on the R&D line] The Researcher exchanges letters **only with the Supervisor and the
 # Reviewer** (`ai/roles/researcher.md`: it writes only under `ai/RandD/`, and anything else goes through
@@ -198,7 +209,7 @@ for f in "$D"/to-*/from-*.md; do
         # would be to drop the line number — **a rule that forces people to write less precisely**.
         pth="${pth%%:*}"
         [ -z "$pth" ] && continue
-        [ -e "$pth" ] || { echo "  x  $tag -- the detail path does not resolve: $pth"; bad=$((bad+1)); }
+        [ -e "$pth" ] || in_archive "$pth" || { echo "  x  $tag -- the detail path does not resolve: $pth (neither where it was nor in archive/)"; bad=$((bad+1)); }
       done
     fi
     # (6) never marked read in place
@@ -250,24 +261,92 @@ for f in "$D"/to-*/from-*.md; do
   fi
 done
 
-# (9) the archive: one file per seat per month, and every row states the outcome
+# (9) the archive: one file per seat per month . **a five-column header** . **five columns in every row** . the outcome is
+#     not empty . the detail paths resolve
 # [Why the filename matters] One shared archive = all four seats appending to the same end of the same file,
 # and **a git conflict is then a certainty** (pointed out by the Requester on 2026-09-15).
 # **The archive belongs to the recipient**: a letter the Maintainer seat sent to the Supervisor seat is archived by the
 # Supervisor seat into `supervisor-<YYYY-MM>.md` -- **a letter belongs to whoever it was sent to**.
+#
+# [Why it grew from "the outcome is not empty" to "the header and the column count"] 2026-11-06, a consumer project's
+# Reviewer seat: an archive row kept only "can copy a few, can borrow a few", dropping both the conclusion (a technology
+# choice) and the path in "Where the detail is"; it took digging the original letter out of git history to get them back.
+# Checking only that the last cell has text **is checking the shadow of the text, not the thing that must hold**. What must
+# hold is "this row still leads back to the conclusion and the detail", so four things are checked: the header is the five
+# columns the README gives . every row has as many columns as the header . "Outcome" is not empty . the paths in "Where the
+# detail is" pass `test -e` (or are found in archive/, see in_archive above).
+#
+# 🔴 How columns are cut: **only on unescaped `|`** (write `\|` for a literal bar in the text). A plain `awk -F'|'` takes a bare
+# bar in the text for a column edge, cuts a sixth column, "Outcome" comes out empty and a good row goes red (the shape
+# measured while migrating 70 old rows on 2026-11-06; this guard's first version fell into the same kind of hole).
+ARCH_COLS="Date|From|What had to be done|Where the detail is|Outcome"
+# Escaped bars `\|` become a placeholder before cutting and are put back after (bash expansion, not sed: in a BRE `\|`
+# means "or" and would match the empty string too)
+arch_split() { local s="$1"; s="${s//\\|/$'\001'}"; printf '%s' "$s"; }
+arch_ncell() { arch_split "$1" | awk '{ l=$0; sub(/^[ \t]*\|/,"",l); sub(/[ \t]*\|[ \t]*$/,"",l); print split(l,a,"|") }'; }
+arch_cell() {  # $1=row $2=which cell (from 1)
+  local v
+  v=$(arch_split "$1" | awk -v k="$2" '{ l=$0; sub(/^[ \t]*\|/,"",l); sub(/[ \t]*\|[ \t]*$/,"",l)
+    n=split(l,a,"|"); if (k<=n) { v=a[k]; gsub(/^[ \t]+|[ \t]+$/,"",v); print v } }')
+  v="${v//$'\001'/\\|}"; printf '%s' "$v"
+}
 for f in "$D"/archive/*.md; do
   [ -f "$f" ] || continue
   bn=$(basename "$f")
   if ! printf '%s' "$bn" | grep -qE "^(developer|reviewer|supervisor|maintainer|$RND_SEAT)-[0-9]{4}-[0-9]{2}\.md$"; then
     echo "  x  $f -- the archive filename must be one per seat per month: <seat>-<YYYY-MM>.md (one shared file guarantees git conflicts)"; bad=$((bad+1))
   fi
+  # (a) the five-column header: the first table row (separator rows skipped)
+  hdr=""
   while IFS= read -r line; do
+    line="${line%$'\r'}"                        # some archives are written with CRLF; without this the trailing `|` is not stripped and one column too many is cut
     case "$line" in '|'*) ;; *) continue;; esac
-    case "$line" in '|---'*|'| Date '*) continue;; esac
-    stripped=$(printf '%s' "$line" | tr -d '| ')
-    [ -z "$stripped" ] && continue
-    res=$(printf '%s' "$line" | awk -F'|' '{print $(NF-1)}' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-    [ -n "$res" ] || { echo "  x  $f -- an archive row does not state the outcome (did it / turned into T-#### / refused: reason)"; bad=$((bad+1)); }
+    case "$line" in '|---'*) continue;; esac
+    hdr="$line"; break
+  done < "$f"
+  got=""; if [ -n "$hdr" ]; then
+    hn=$(arch_ncell "$hdr"); i=1
+    while [ "$i" -le "$hn" ]; do [ -n "$got" ] && got="$got|"; got="$got$(arch_cell "$hdr" "$i")"; i=$((i+1)); done
+  fi
+  if [ "$got" != "$ARCH_COLS" ]; then
+    echo "  x  $f -- the archive header must be the five columns \"| Date | From | What had to be done | Where the detail is | Outcome |\", it is: ${got:-no header}"
+    bad=$((bad+1))
+  fi
+  # (b) five columns per row . (c) the outcome is not empty . (d) the detail paths resolve
+  while IFS= read -r line; do
+    line="${line%$'\r'}"
+    case "$line" in '|'*) ;; *) continue;; esac
+    case "$line" in '|---'*) continue;; esac
+    [ "$line" = "$hdr" ] && continue
+    n=$(arch_ncell "$line"); [ "$n" -eq 0 ] && continue
+    tag="$f: $(arch_cell "$line" 1)"
+    if [ "$n" -ne 5 ]; then
+      echo "  x  $tag -- archive row has $n columns / the header 5: fill it to the header (write - when there is nothing); a bar in the text is written \\|"; bad=$((bad+1)); continue
+    fi
+    where=$(arch_cell "$line" 4); res=$(arch_cell "$line" 5)
+    [ -n "$where" ] || { echo "  x  $tag -- \"Where the detail is\" is empty (write - when there is nothing)"; bad=$((bad+1)); }
+    [ -n "$res" ] || { echo "  x  $tag -- an archive row does not state the outcome (did it / turned into T-#### / refused: reason)"; bad=$((bad+1)); }
+    case "$where" in —|-|'') continue;; esac
+    # Paths are taken the same way as in the mailbox: separators replaced as whole characters -- **not tr, and not inside
+    # brackets**: both count bytes under the C locale and truncate CJK filenames into false reds (Supervisor seat
+    # 2026-11-27, measured: run on its own without a UTF-8 environment it reported 3 extra, all files present).
+    for pth in $(printf '%s' "$where" | sed -E 's/(`|·|、|,|，)/ /g' | grep -oE '[A-Za-z0-9_./-]+/[^[:space:]]+' || true); do
+      case "$pth" in *…*|*'*'*|*'{'*|*'\'*) continue;; esac   # A...B abbreviations / globs / escaped notation: **what cannot be judged is not judged**
+      pth="${pth%%:*}"
+      for z in '）' ')' '」' '』' '”' '〉' '》' '】'; do pth="${pth%"$z"}"; done   # a quoted suffix is removed as a whole string, whatever the locale
+      [ -z "$pth" ] && continue
+      # Only **this repository's own** paths are judged: not `src/` -- letters often cite an upstream project's `src/*`,
+      # which is not in this repository and would be a false red. `to-xxx/...` is the mailbox's relative form (relative to `ai/mail/`).
+      case "$pth" in
+        ai/*|ops/*|docs/*|product/*|claude-outputs/*|archive/*|dist/*|tmp/*|schemas/*) chk="$pth" ;;
+        to-*/*) chk="ai/mail/$pth" ;;
+        *) continue ;;
+      esac
+      [ -e "$chk" ] && continue
+      compgen -G "$chk*" >/dev/null 2>&1 && continue        # a filename-prefix short form like `ai/tasks/T-0143` resolves if it matches
+      in_archive "$chk" && continue                          # a task card / bug sheet was archived: found in archive/ counts
+      echo "  x  $tag -- \"Where the detail is\" does not resolve: $pth (neither where it was nor in archive/; an archive row must answer \"where is the detail\")"; bad=$((bad+1))
+    done
   done < "$f"
 done
 
@@ -287,10 +366,12 @@ for peer in $RND_PEERS; do
   done
 done
 
+# 🔴 **The verdict is always the last line** (Reviewer seat 2026-11-30: seats judge red/green by `tail -1`; MAIL-FAIL used to be
+# followed by a line of advice, so red was read as not red and that round committed with it). The advice goes before the verdict.
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "MAIL-FAIL ($bad)"
   echo "  The rules are in $D/README.md: unread only . move it into archive/<recipient>-<YYYY-MM>.md once handled . the mail carries words, the ledger carries work."
+  echo "MAIL-FAIL ($bad)"
   exit 1
 fi
 echo "MAIL-OK ($nbox drop-boxes scanned ($nout from outside projects), $(cat "$D"/to-*/from-*.md 2>/dev/null | grep -cE '^\| 2[0-9]{3}-' || true) unhandled, none overdue)"

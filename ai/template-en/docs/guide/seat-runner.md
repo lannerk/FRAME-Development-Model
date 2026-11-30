@@ -19,8 +19,8 @@
 - **One window serves every seat of this repository**; **one window per project** (it serves only the repository it sits in).
 - It runs the PowerShell scripts each seat writes **under the Requester's account**. He does not see a script before it runs, so:
   - **read your whole script before you hand it in**;
-  - 🔴 **the go-ahead has to come from the Requester himself**: an open window only says he agrees to have scripts run for him. Some AI tools also want him to say so **in this session** before they will hand a job in;
-    "you may use it", passed on by another seat, does not count (measured: a seat handed in a job on such a relayed word and the tool's safety check refused it). If you are refused, ask him to say it in the session; **do not look for a way around it**.
+  - 🔴 **Handing a job to the runner needs no approval, and you do not ask him first**: he opened the window, and an open window is a standing go-ahead (the Requester's words: "the runner is for every seat to use by the rules", "the runner can be used without approval", 2026-11-24 / 11-30).
+    The one exception is your AI tool's **own** safety check wanting a word from him in this session -- that is the tool's rule, not this project's: ask him to say it **in that session**; **do not look for a way around it**.
 
 ## 3. How to use it (three steps)
 

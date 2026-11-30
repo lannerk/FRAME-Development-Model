@@ -19,9 +19,9 @@ if [ "$n" -gt 0 ]; then
   echo "  ✗  $D 里还挂着 $n 份没合进仓库的改动："
   find "$D" -type f ! -name '.gitkeep' | sed 's/^/     /' | head -20
   echo
-  echo "WRITEBACK-FAIL（$n 份没写回）"
   echo "  开发席：按 docs/ops/realmachine.md 的四级办法再试一次（正常写回 → 改名法 → 换路径 → 申请权限）。"
   echo "  合进去之后把这个目录清空。**挂着不算交付完成。**"
+  echo "WRITEBACK-FAIL（$n 份没写回）"
   exit 1
 fi
 echo "WRITEBACK-OK（没有挂着的回写）"

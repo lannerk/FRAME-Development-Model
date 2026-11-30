@@ -121,15 +121,15 @@ done < <( { git -c core.quotepath=false ls-files -- '*.sh'; \
             git -c core.quotepath=false ls-files --others --exclude-standard -- '*.sh'; } 2>/dev/null \
           | grep -vE '^(ai/template|ai/template-en)/' | LC_ALL=C sort -u )
 if [ "$nbq" -gt 0 ]; then
-  echo "CHECK-PATHS-FAIL ($nbq backticks inside double-quoted echos)"
   echo "  Use plain text or drop the quotes in a message; use \$( ) when you really mean a command. **bash -n cannot catch this.**"
+  echo "CHECK-PATHS-FAIL ($nbq backticks inside double-quoted echos)"
   exit 1
 fi
 
 if [ "$n" -gt 0 ]; then
-  echo "CHECK-PATHS-FAIL ($n files hard-code a path or a test-machine IP)"
   echo "  Paths: dot-source ops/paths.ps1 and use \$Proj / \$Dist / \$Tmp / \$Outputs; do not assemble your own."
   echo "  Machines: read ops/machines.json and refer by id; never write an IP."
+  echo "CHECK-PATHS-FAIL ($n files hard-code a path or a test-machine IP)"
   exit 1
 fi
 echo "CHECK-PATHS-OK ($nf files scanned: no hard-coded in-repo paths, no hard-coded test-machine IPs)"

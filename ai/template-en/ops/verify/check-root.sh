@@ -121,8 +121,8 @@ done
 
 if [ "$bad" -gt 0 ]; then
   echo
-  echo "ROOT-FAIL ($bad)"
   echo "  The single source for the top-level list is $L §1; exemptions go in $ALLOW, one per line (**explicit exemptions, never "we will be careful next time"**)."
+  echo "ROOT-FAIL ($bad)"
   exit 1
 fi
 echo "ROOT-OK (nothing outside the list at the root, no legacy name revived, scratch-area names carry dates)"

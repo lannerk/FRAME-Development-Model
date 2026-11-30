@@ -5,7 +5,9 @@
 #          (in the round that passes it; with no title, the first line of the code block in ai/state/now.md §7 is used; workflow.md §7b)
 #        Archive commit (a stage is done, automated checks green, not yet reviewed): add --unreviewed; the title gets "unreviewed:" automatically (Requester 2026-10-05)
 #        Shared files (mail . archive . memory): **those carrying your seat's name come along automatically; the rest only when named after `--`** (see "shared files are split by file name" below)
+#       selftest: bash ops/scripts/commit-round.sh --selftest   (--selftest --break must go red)
 # Exit codes: 0 = committed (or the --dry run passed); 1 = a precondition is not met (exits as-is, nothing touched); 2 = the structure is wrong.
+#        3 = committed, but the real index could not be brought to the new commit (run the reset it prints, or refresh SourceTree).
 #
 # [The boundary, not a word past it]
 #   * **By default add + commit only, no push.** Pushing is the Requester's business (he uses SourceTree) --
@@ -14,6 +16,8 @@
 #     (Requester 2026-10-25 in one project: push to both remotes on every commit).
 #   * **Never amend / rebase / reset / checkout / cherry-pick / force** -- those rewrite history,
 #     and SourceTree has this repo open; a rewritten history shows up there as a tangle that has to be restored by hand.
+#     (the one exception rewrites no history: after a successful commit, `reset -q -- <this commit's paths>`
+#     brings just those entries of the real index to the new commit; see the end of the file)
 #   * **Never touch git config** (`core.autocrlf` and the like are the Requester's Windows-side settings; touch them and the diff is fake from top to bottom).
 #   * **Never create or switch a branch**, commit on the current one.
 #
@@ -28,6 +32,49 @@
 # differs from the Windows side; leave it on and a pile of "mode change 100644 -> 100755" goes into the commit --
 # pure noise, and it turns SourceTree's diff red from top to bottom.
 set -u
+
+# -- --selftest [--break]: commit three cases once each in a throw-away repo (the three loose ends the Reviewer seat
+#    reported 2026-11-30):
+#   (1) committing after `git mv`: both sides go in (the old version listed only the new path; the deletion of the
+#       old path took a second commit);
+#   (2) after the commit, `git status` is clean for this commit's paths (the old version never touched the real index,
+#       so what had been staged earlier would revert what was just committed);
+#   (3) a file someone else staged is neither swept in nor unstaged.
+#   `--break` turns both fixes off (list files rename-aware, do not sync the index after the commit) and **must go red** --
+#   proof that these assertions bite on the fixes.
+if [ "${1:-}" = --selftest ]; then
+  BRK=0; [ "${2:-}" = --break ] && BRK=1
+  ST="$(mktemp -d "${TMPDIR:-/tmp}/cr_st.XXXXXX")" || { echo "COMMIT-ROUND-SELFTEST-FAIL (cannot create a temp dir)"; exit 2; }
+  SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  ( set -e; cd "$ST"; git init -q
+    mkdir -p ops/scripts ai/rules ai/tasks/archive docs tmp
+    cp "$SELF" ops/scripts/commit-round.sh
+    printf '## 7. File ownership\n\n| Path | Owner |\n|---|---|\n| `ai/tasks/*` | Reviewer |\n| `docs/*` | Maintainer |\n' > ai/rules/layout.md
+    printf 'tmp/\n' > .gitignore
+    echo a > ai/tasks/T-0001-a.md; echo v1 > ai/tasks/index.md; echo d1 > docs/x.md
+    git add -A; git -c user.name=st -c user.email=st@example.invalid commit -qm init
+    git mv ai/tasks/T-0001-a.md ai/tasks/archive/T-0001-a.md
+    echo v2 > ai/tasks/index.md; git add ai/tasks/index.md; echo v3 > ai/tasks/index.md
+    echo d2 > docs/x.md; git add docs/x.md
+    echo "$(date +%s) ALL-OK" > tmp/.check-all.last ) >/dev/null 2>&1 || { echo "COMMIT-ROUND-SELFTEST-FAIL (the throw-away repo could not be set up)"; rm -rf "$ST"; exit 2; }
+  out="$(cd "$ST" && CR_SELFTEST=1 CR_SELFTEST_BREAK=$BRK bash ops/scripts/commit-round.sh "selftest" --seat reviewer 2>&1)"; rc=$?
+  pass=0; fail=0
+  chk() { if eval "$2"; then pass=$((pass+1)); echo "  ok  $1"; else fail=$((fail+1)); echo "  x   $1"; fi; }
+  chk "script exit code 0 (got $rc)" '[ "$rc" = 0 ]'
+  chk "(1) both sides of the rename are in the commit: HEAD holds only the archive/ copy" \
+      '[ -z "$(git -C "$ST" ls-tree HEAD -- ai/tasks/T-0001-a.md)" ] && [ -n "$(git -C "$ST" ls-tree HEAD -- ai/tasks/archive/T-0001-a.md)" ]'
+  chk "(2) ai/tasks is clean in git status after the commit" '[ -z "$(git -C "$ST" status --porcelain -- ai/tasks)" ]'
+  chk "(2) the commit holds the working-tree copy (v3), not the earlier staged v2" '[ "$(git -C "$ST" show HEAD:ai/tasks/index.md)" = v3 ]'
+  chk "(3) docs/x.md, staged by someone else, was not swept into the commit" '[ "$(git -C "$ST" show HEAD:docs/x.md)" = d1 ]'
+  chk "(3) docs/x.md, staged by someone else, is still staged" '[ "$(git -C "$ST" diff --cached --name-only)" = docs/x.md ]'
+  rm -rf "$ST"
+  if [ "$fail" -gt 0 ]; then
+    [ "$rc" = 0 ] || printf '%s\n' "$out" | tail -5 | sed 's/^/     /'
+    echo "COMMIT-ROUND-SELFTEST-FAIL ($fail red / $((pass+fail))$([ "$BRK" = 1 ] && echo "; under --break this is the expected result"))"; exit 1
+  fi
+  echo "COMMIT-ROUND-SELFTEST-OK ($pass all green$([ "$BRK" = 1 ] && echo " -- 🔴 under --break this must not be green: the assertions do not bite on the fixes"))"
+  [ "$BRK" = 1 ] && exit 1; exit 0
+fi
 # 🔴 **A read-only git call must never create an index.lock** (root cause reported by the Supervisor
 # 2026-09-24, hit twice for real): the local Cowork workspace has **no delete permission by default**,
 # while `git status` / `git diff` refresh the index as a side effect and **can create `.git/index.lock`
@@ -235,11 +282,14 @@ if [ "$DRY" = 1 ]; then
   # [Why untracked files are included] `git diff` **cannot see newly created files**, so a task opened this round
   # was never picked up in --dry (measured and reported by the Reviewer seat, 2026-09-15). A real commit sees it
   # via `add -A`, so **only the rehearsal was blind** -- and a rehearsal that disagrees with the real commit is worse than none.
-  D_FILES="$({ G diff HEAD --name-only -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
+  # 🔴 **`--no-renames`: list both sides of a rename** (Reviewer seat 2026-11-30, three times: committing after a `git mv`
+  # into archive/, default rename detection listed only the new path, the old path's deletion never went in, HEAD held
+  # both copies, and it took a second commit).
+  D_FILES="$({ G diff HEAD --name-only $([ "${CR_SELFTEST_BREAK:-0}" = 1 ] || echo --no-renames) -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
   [ -z "$D_FILES" ] && { echo "nothing to commit (the working tree is clean)."; exit 0; }
   CAND="$D_FILES"
 else
-  CAND="$({ G diff HEAD --name-only -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
+  CAND="$({ G diff HEAD --name-only $([ "${CR_SELFTEST_BREAK:-0}" = 1 ] || echo --no-renames) -- "${SCOPE[@]}"; G ls-files --others --exclude-standard -- "${SCOPE[@]}"; } | grep . | sort -u)"
   [ -z "$CAND" ] && { echo "nothing to commit (the working tree is clean)."; exit 0; }
 fi
 
@@ -348,23 +398,34 @@ if [ "$GUARD_RED" = 1 ]; then
   GUARD="$GUARD (red, unrelated to this commit: $REDS; not blocked)"
 fi
 
+# 🔴 **The real index is not touched before the commit; this commit's files go only into a temp index** (Reviewer seat
+# 2026-11-30): the script used to `add` into the real index first -- on a mounted drive that fails silently when
+# index.lock cannot be removed -- while the commit itself went through a temp index. So the commit succeeded and the real
+# index stayed as it was before, `git diff --cached` showed it "reverting" what was just committed, and the next person
+# committing in SourceTree would carry that in. Now: the temp index starts from HEAD and gets only this commit's files;
+# after a successful commit **just those paths** of the real index are brought to the new HEAD (end of the file).
+TIDX=""
+CI() { if [ -n "$TIDX" ]; then GIT_INDEX_FILE="$TIDX" G "$@"; else G "$@"; fi; }   # "the index this commit is made from"
 if [ "$DRY" != 1 ]; then
   if [ -n "$MINE" ]; then
     set --; while IFS= read -r f; do [ -n "$f" ] && set -- "$@" "$f"; done <<< "$(printf '%s\n' "$MINE" | grep .)"
-    GIT_LITERAL_PATHSPECS=1 G add -A -- "$@"
+    TIDX="$(mktemp "${TMPDIR:-/tmp}/cr_idx.XXXXXX")" || { echo "STOP cannot create a temp index; nothing committed."; exit 1; }
+    { GIT_INDEX_FILE="$TIDX" G read-tree HEAD && GIT_INDEX_FILE="$TIDX" GIT_LITERAL_PATHSPECS=1 G add -A -- "$@"; } \
+      || { echo "STOP could not add this commit's files to the temp index; nothing committed."; rm -f "$TIDX"; exit 1; }
+    CHK=(-- "$@")
   else
-    G add -A
+    G add -A || { echo "STOP git add -A failed (most likely a lock); nothing committed."; exit 1; }
+    CHK=()
   fi
-  if [ -n "$MINE" ]; then CHK=(-- "$@"); else CHK=(); fi
-  if GIT_LITERAL_PATHSPECS=1 G diff --cached --quiet HEAD "${CHK[@]}"; then
-    echo "nothing to commit (the working tree is clean)."; exit 0
+  if GIT_LITERAL_PATHSPECS=1 CI diff --cached --quiet HEAD "${CHK[@]}"; then
+    [ -n "$TIDX" ] && rm -f "$TIDX"; echo "Nothing to commit (the working tree is clean)."; exit 0
   fi
 fi
 
 if [ "$DRY" = 1 ]; then
   names="${MINE:-$D_FILES}"; diffsrc="HEAD"; base=HEAD
 else
-  names="${MINE:-$(G diff --cached --name-only)}"; diffsrc="--cached"; base=--cached
+  names="${MINE:-$(CI diff --cached --name-only)}"; diffsrc="--cached"; base=--cached
 fi
 # [Why the stat is limited too] Unlimited, "Scope" reports the whole repo's file count while the commit holds fewer
 # (the Reviewer seat reported "the two file counts disagree" on 2026-09-15). Limited, the two numbers share one source.
@@ -372,9 +433,9 @@ if [ -n "$MINE" ]; then
   # xargs spawns a subprocess and cannot see the shell function G -- the first version failed with `xargs: G: not found`.
   set --
   while IFS= read -r f; do [ -n "$f" ] && set -- "$@" "$f"; done <<< "$(printf '%s\n' "$MINE" | grep .)"
-  stat=$(G diff "$base" --shortstat -- "$@" | sed 's/^ *//')
+  stat=$(CI diff "$base" --shortstat --no-renames -- "$@" | sed 's/^ *//')
 else
-  stat=$(G diff "$base" --shortstat | sed 's/^ *//')
+  stat=$(CI diff "$base" --shortstat --no-renames | sed 's/^ *//')
 fi
 [ -z "$stat" ] && stat="no line-level diff (all newly created files)"
 newn=$(G ls-files --others --exclude-standard | grep -c . || true)
@@ -396,7 +457,7 @@ fi
 # (2) prose that merely **cites** an older decision; (3) the "next free number" row in `ai/decisions/index.md`.
 # New criterion: only **added table rows** in `ai/decisions/AD####-####.md` whose first cell is the ID itself
 # (`| AD538 | ...`) -- **that is what "decided this round" means**. Prefer missing one: over-harvesting makes the commit message lie.
-ads=$(G diff $diffsrc -- 'ai/decisions/AD[0-9]*-[0-9]*.md' \
+ads=$(CI diff $diffsrc -- 'ai/decisions/AD[0-9]*-[0-9]*.md' \
       | grep -E '^\+\|[[:space:]]*(\*\*)?AD[0-9]{3,4}(\*\*)?[[:space:]]*\|' \
       | grep -oE 'AD[0-9]{3,4}' | sort -u | head -12 | paste -sd' ' -)
 # A brand-new range file (added whole) has no "+| ADxxx |" context diff, so catch that case separately
@@ -437,20 +498,21 @@ fi
 # working tree). The four plumbing steps touch only these files, 1–10 s: a temporary index read from HEAD -> add only this commit's files ->
 # write-tree -> commit-tree -> update-ref **with the old value** (compare-and-swap: if someone committed meanwhile it fails and changes nothing).
 # **The temporary index** keeps whatever another seat staged in SourceTree out of this commit (what `git commit -- <paths>` --only used to mean).
-MSGF="$(mktemp "${TMPDIR:-/tmp}/cr_msg.XXXXXX")" && TIDX="$(mktemp "${TMPDIR:-/tmp}/cr_idx.XXXXXX")" || { echo "STOP cannot create temp files; nothing committed."; exit 1; }
+MSGF="$(mktemp "${TMPDIR:-/tmp}/cr_msg.XXXXXX")" || { [ -n "$TIDX" ] && rm -f "$TIDX"; echo "STOP cannot create temp files; nothing committed."; exit 1; }
 printf '%s\n' "$MSG" > "$MSGF"
 OLD="$(G rev-parse --verify HEAD)"
 ok=1
-if [ -n "$MINE" ]; then
-  GIT_INDEX_FILE="$TIDX" G read-tree HEAD || ok=0
-  [ "$ok" = 1 ] && { GIT_INDEX_FILE="$TIDX" GIT_LITERAL_PATHSPECS=1 G add -A -- "$@" || ok=0; }
-  [ "$ok" = 1 ] && TREE="$(GIT_INDEX_FILE="$TIDX" G write-tree)" || ok=0
-else
-  TREE="$(G write-tree)" || ok=0
-fi
+TREE="$(CI write-tree)" || ok=0
 [ "$ok" = 1 ] && NEW="$(G commit-tree "$TREE" -p "$OLD" -F "$MSGF")" || ok=0
 [ "$ok" = 1 ] && { G update-ref -m "commit (commit-round): $TITLE" "refs/heads/$br" "$NEW" "$OLD" || ok=0; }
-rm -f "$MSGF" "$TIDX" 2>/dev/null
+# 🔴 **After a successful commit, bring just this commit's paths of the real index to the new HEAD** -- files someone else
+# staged are left alone. This is a path-limited reset: it moves no branch, touches no working tree, rewrites no history
+# (the header's "never reset" is about the kind that moves a branch). If it cannot (most likely a lock), say so; exit 3.
+IDXSYNC=ok
+if [ "$ok" = 1 ] && [ -n "$TIDX" ] && [ "${CR_SELFTEST_BREAK:-0}" != 1 ]; then
+  GIT_LITERAL_PATHSPECS=1 G reset -q -- "$@" 2>/dev/null || IDXSYNC=fail
+fi
+rm -f "$MSGF" ${TIDX:+"$TIDX"} 2>/dev/null
 
 # -- Wrap-up: locks and temp objects this run left behind (**on success and on failure**) --
 # With no delete permission in the sandbox, git can create locks it cannot remove (memory, type 6). **Only what appeared during this run**
@@ -493,3 +555,9 @@ else
   echo "   **not pushed** -- take a look in SourceTree before you push. ($(( $(date +%s) - START )) s)"
 fi
 NOTE_SHARED
+if [ "$IDXSYNC" != ok ]; then
+  echo "WARNING committed, but the real index could not be brought to the new commit (most likely a lock). Left as it is, the next"
+  echo "   person committing in SourceTree would revert what was just committed. From a session with the rights, run:"
+  echo "   git reset -q -- <this commit's $(printf '%s\n' "$MINE" | grep -c .) paths> (index only), or refresh SourceTree and check the staging area."
+  exit 3
+fi
