@@ -8,6 +8,7 @@
     "status": "in-use 在用 / standby 备用 / retired 已停用（保留记录，不要删）"
   },
   "_守门": "ops/verify/check-paths.sh 会扫文档和脚本里写死的内网 IP；要写只能写在本文件里。",
+  "_服务": "不是本仓库的机器、但地址同样会变的外部服务（别人搭的 AI 服务、需求方的 ticket 系统等）。地址只写在这里，文档与脚本按 id 引用；令牌一律不写进来。",
 
   "machines": [
     {
@@ -23,6 +24,21 @@
         "<这台机器的特别之处：它是主战场？它连不上某个外网？上去要注意什么？>",
         "<把'别再重复试'的事实写在这儿，能省下后面每个人各试一遍的时间>"
       ]
+    }
+  ],
+
+  "services": [
+    {
+      "id": "tickets",
+      "name": "<外部 ticket 系统，没有就删掉这一条>",
+      "host": "<地址>",
+      "port": 0,
+      "protocol": "http",
+      "mcp_path": "/api/mcp",
+      "identity": "<身份名，令牌在需求方本机的身份文件里>",
+      "identity_file": "~/.tickets/identities.json",
+      "status": "in-use",
+      "notes": ["用法 docs/guide/external-tickets.md；只给审查席用"]
     }
   ],
 

@@ -116,6 +116,7 @@ dist/README.md
 docs/README.md
 docs/architecture.md
 docs/features.md
+docs/guide/external-tickets.md
 docs/guide/frame-sync.md
 docs/guide/project-init.md
 docs/guide/seat-runner.md
@@ -141,6 +142,7 @@ ops/scripts/mail-out.ps1
 ops/scripts/seat-runner.bat
 ops/scripts/seat-runner.conf
 ops/scripts/seat-runner.ps1
+ops/scripts/ticket-mcp.ps1
 ops/units/.gitkeep
 ops/verify/check-advisor.sh
 ops/verify/check-all.sh

@@ -41,6 +41,7 @@ That role manual tells you which files to read at the start, how to run this sta
 | `tier assignment on` / `off` / `status` · `ide <tool>` | For the **Maintainer**: switch the model and effort assignment rules (off by default), report their state, change the AI coding tool; the two lines live in `ai/frame-repo.conf`, the rules in `ai/rules/model-effort.md` |
 | `conformance sweep` | For **any seat**: run `bash ops/verify/check-all.sh`, **answer with one table only**; for the red ones, `-v` for the detail. Only what a machine cannot judge gets read by a human. **Who owns a red is decided by who owns the file**; only the Maintainer seat may change the rules on the strength of it |
 | `reload rules` | For **any seat**: the rules changed — **re-read the five below on the spot**, then report what changed. See "※ reload rules" below |
+| `check tickets` | For the **Reviewer seat**: pull the batch the Requester collected in the external ticket system (**directly when it connects, the runner only when it does not**) and answer with a short summary (new, turned into work, to close, questions). How: `docs/guide/external-tickets.md` |
 
 ### ※ What `reload rules` actually does
 

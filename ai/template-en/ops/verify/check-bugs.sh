@@ -55,7 +55,18 @@ note(){ echo "  .  $* (an older file; no retroactive effect, per 3c)"; }
 files=$(find "$D" -maxdepth 2 -name 'B-*.md' | LC_ALL=C sort)
 
 if [ -z "$files" ]; then
-  echo "BUGS-OK (no bug files yet -- the ledger is empty, not broken)"
+  # 🔴 An empty scan must tell "really none" from "scanning the wrong place" (a consumer project's external audit B5,
+  # confirmed 2026-12-01): it used to be green every time, including when BUGS_DIR was wrong, the folder was renamed or
+  # the bug files moved one level deeper. Folder missing -> structure is wrong; the index table lists bugs but not one
+  # file is found -> red. Only IDs in table rows count; the "Next available number: B-0001" line does not (every new
+  # project has it).
+  [ -d "$D" ] || { echo "BUGS-FAIL (the bug folder is missing: $D -- an empty scan is not green)"; exit 2; }
+  n=$(grep -E '^\|' "$D/index.md" 2>/dev/null | grep -vi 'next available' | grep -oE 'B-[0-9]{4}' | sort -u | grep -c .)
+  if [ "$n" -gt 0 ]; then
+    echo "  The table in $D/index.md lists $n bug(s), but not one B-*.md is found under $D (archive/ included) -- most likely a folder or file name changed."
+    echo "BUGS-FAIL (empty scan, but the index is not empty)"; exit 1
+  fi
+  echo "BUGS-OK (no bug files yet, and the index table lists none -- the ledger is empty, not broken)"
   exit 0
 fi
 

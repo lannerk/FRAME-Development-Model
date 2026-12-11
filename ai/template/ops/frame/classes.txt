@@ -54,6 +54,8 @@ follow  ops/frame/classes.txt
 # runner（`docs/guide/seat-runner.md`）：程序跟着 FRAME 走；**登记表是项目自己的**（哪几席、箱子在哪、给作业的环境变量），seed。
 follow  ops/scripts/seat-runner.ps1
 follow  ops/scripts/mail-out.ps1
+# 外部 ticket 系统的共用小库（`docs/guide/external-tickets.md`）：程序跟着 FRAME 走；地址与身份名在项目自己的 ops/machines.json。
+follow  ops/scripts/ticket-mcp.ps1
 seed    ops/scripts/seat-runner.conf
 follow  ops/.pathcheck-ignore
 

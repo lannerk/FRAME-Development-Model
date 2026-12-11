@@ -8,6 +8,7 @@
     "status": "in-use / standby / retired (keep the record, do not delete)"
   },
   "_guard": "ops/verify/check-paths.sh scans documents and scripts for hardcoded private IPs; the only place one may appear is this file.",
+  "_services": "External services that are not this repo's machines but whose addresses change too (someone else's AI service, the Requester's ticket system, ...). Addresses live only here; docs and scripts refer by id; never put a token here.",
 
   "machines": [
     {
@@ -23,6 +24,21 @@
         "<what is special about this machine: is it the main battlefield? can it not reach some external network? what do you have to watch out for once you are on it?>",
         "<writing down the 'do not try this again' facts here saves everyone after you from trying them one by one>"
       ]
+    }
+  ],
+
+  "services": [
+    {
+      "id": "tickets",
+      "name": "<external ticket system; delete this entry if there is none>",
+      "host": "<address>",
+      "port": 0,
+      "protocol": "http",
+      "mcp_path": "/api/mcp",
+      "identity": "<identity name; the token is in the identity file on the Requester's machine>",
+      "identity_file": "~/.tickets/identities.json",
+      "status": "in-use",
+      "notes": ["How to use: docs/guide/external-tickets.md; Reviewer seat only"]
     }
   ],
 

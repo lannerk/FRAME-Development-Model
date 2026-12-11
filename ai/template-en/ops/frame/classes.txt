@@ -57,6 +57,8 @@ follow  ops/frame/classes.txt
 # The runner (`docs/guide/seat-runner.md`): the programs follow FRAME; **the seats file is the project's own** (which seats, where their boxes are, environment for jobs), seed.
 follow  ops/scripts/seat-runner.ps1
 follow  ops/scripts/mail-out.ps1
+# Shared helper for an external ticket system (`docs/guide/external-tickets.md`): the program follows FRAME; the address and identity name live in the project's own ops/machines.json.
+follow  ops/scripts/ticket-mcp.ps1
 seed    ops/scripts/seat-runner.conf
 follow  ops/.pathcheck-ignore
 

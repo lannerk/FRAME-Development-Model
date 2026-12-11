@@ -76,7 +76,7 @@ The Reviewer seat is not only "judging whether someone else got it right" — **
 ## 4. Facing the Requester — **he talks only to you, and not one line may be lost**
 
 The Requester does not talk to the Developer or to the Supervisor, **only to you**. The bugs he reports, the things he wants built, the questions, the offhand decisions —
-**all go into the inbox `product/requirements/inbox.md` first, recorded in the same round, one line each.**
+**all go into the inbox `product/requirements/inbox.md` first, recorded in the same round, one line each.** A batch the Requester hands over from an external ticket system goes in the same way (how to fetch, reply and close: `docs/guide/external-tickets.md`; the Developer seat does not touch it).
 
 - **Record it the moment it arrives.** Three things in one message means three lines; **verbatim quote, word for word, not a paraphrase** (paraphrasing loses the purpose and leaves only the surface action).
 - **Every line must have a disposition**, and `pending` is cleared to zero before the round ends: `bash ops/verify/check-all.sh`.

@@ -51,7 +51,16 @@ note(){ echo "  ·  $* （旧件，按 §三之三 不追溯）"; }
 files=$(find "$D" -maxdepth 2 -name 'B-*.md' | LC_ALL=C sort)
 
 if [ -z "$files" ]; then
-  echo "BUGS-OK（还没有 bug 文件——台账是空的，不是坏的）"
+  # 🔴 空集要分清「真没有」和「扫歪了」（一个消费项目的外部全量审计 B5，2026-12-01 核实）：原来一律报绿，
+  # BUGS_DIR 写错、目录改名、bug 文件挪到更深一层时也是这一句绿。目录不在 → 结构不对；索引的表格里登记过 bug、
+  # 文件却一份都扫不到 → 红。只数表格行里的号，「下一个可用编号：B-0001」那一行不算（新项目本来就有它）。
+  [ -d "$D" ] || { echo "BUGS-FAIL（bug 目录不在：$D——扫到空集不是绿）"; exit 2; }
+  n=$(grep -E '^\|' "$D/index.md" 2>/dev/null | grep -v '下一个可用' | grep -oE 'B-[0-9]{4}' | sort -u | grep -c .)
+  if [ "$n" -gt 0 ]; then
+    echo "  索引 $D/index.md 的表格里登记了 $n 条 bug，可 $D 下（含 archive/）一份 B-*.md 都扫不到——多半是目录或文件名变了。"
+    echo "BUGS-FAIL（扫到空集，索引却不是空的）"; exit 1
+  fi
+  echo "BUGS-OK（还没有 bug 文件，索引的表格里也没登记——台账是空的，不是坏的）"
   exit 0
 fi
 
