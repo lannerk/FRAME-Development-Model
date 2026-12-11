@@ -1,8 +1,8 @@
-version: 2.15.0
+version: 2.15.1
 date: 2026-12-11
 role: home
-fingerprint: 0a7bd33c0f17db33
-source_fingerprint: 0a7bd33c0f17db33
+fingerprint: 662ab9c27c28aa83
+source_fingerprint: 662ab9c27c28aa83
 synced_with: FRAME-Development-Model
 # version is bumped by the Maintainer: structure/roles=major · rule semantics=minor · wording=patch
 # 🔴 The fingerprint is computed, never hand-edited, and **compares only with repos of the same role**;

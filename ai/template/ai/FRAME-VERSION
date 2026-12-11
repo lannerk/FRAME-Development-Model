@@ -1,8 +1,8 @@
-version: 2.15.0
+version: 2.15.1
 date: 2026-12-11
 role: home
-fingerprint: b6d78096c39e73ab
-source_fingerprint: b6d78096c39e73ab
+fingerprint: 1aa7632a1abcbc2f
+source_fingerprint: 1aa7632a1abcbc2f
 synced_with: FRAME-Development-Model
 # version 由维护席 bump：结构/角色变=major · 规矩语义变=minor · 措辞=patch
 # 🔴 fingerprint 自动算、别手改，且**只和同 role 的仓库比**；

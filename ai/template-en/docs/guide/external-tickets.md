@@ -38,8 +38,8 @@
 | A question | Ask the Requester in the session; once settled, add "question + conclusion" to the ticket |
 | Work closed | Only after the Reviewer seat re-tested it and there is a commit: add "how it was verified, which commit", then close. **Not re-tested, not closed** |
 
-- **The mapping** lives in the Reviewer seat's own table: `claude-outputs/reviewer/tickets-map.md` (ticket -> work -> work state -> ticket
-  closed or not). The "source" field of task cards and bug sheets carries the ticket number.
+- **The mapping** lives in the Reviewer seat's own table, named by the drafts-area rule: `claude-outputs/reviewer/<date created>-ticket-map.md`,
+  created once and kept (ticket -> work -> work state -> ticket closed or not). The "source" field of task cards and bug sheets carries the ticket number.
 - **The inbox still gets its line**: what the Requester says in a ticket also goes into `product/requirements/inbox.md`, with the ticket
   number; a long original is quoted by its opening with "full text in the ticket".
 - **Look at attachments before committing them**: in a public repository, other people's photos, internal addresses and demo accounts are

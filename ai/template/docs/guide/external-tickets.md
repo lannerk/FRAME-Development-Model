@@ -30,7 +30,7 @@
 | 有疑问 | 会话里问需求方；有了结论再把「问题＋结论」补进 ticket |
 | 活关了 | 审查席复测过、有提交号之后，补一条「怎么验的、哪次提交」，再关；**没复测的不关** |
 
-- **对应关系**记在审查席自己的一份表：`claude-outputs/reviewer/tickets-map.md`（ticket → 活 → 活的状态 → ticket 关没关）。
+- **对应关系**记在审查席自己的一份表：草稿区按命名规矩放 `claude-outputs/reviewer/<建表日期>-ticket对应表.md`，建一次就一直用这一份（ticket → 活 → 活的状态 → ticket 关没关）。
   任务卡、bug 单的「来源」写上 ticket 号，方便追。
 - **收件簿照记**：需求方在 ticket 里说的话也进 `product/requirements/inbox.md`，写明 ticket 号；原话太长就摘头、注明「全文见 ticket」。
 - **附件进仓库前先看一眼**：公开仓库里，别人的照片、内网地址、演示账号不要提交，必要时裁掉。
